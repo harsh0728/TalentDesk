@@ -1,10 +1,19 @@
 const QDRANT_URL = (process.env.QDRANT_URL || "http://localhost:6333").replace(/\/$/, "");
+const QDRANT_API_KEY = process.env.QDRANT_API_KEY || "";
 const COLLECTION = process.env.QDRANT_COLLECTION || "talentdesk_documents";
+
+function qdrantHeaders(extra = {}) {
+  return {
+    "Content-Type": "application/json",
+    ...(QDRANT_API_KEY ? { "api-key": QDRANT_API_KEY } : {}),
+    ...extra
+  };
+}
 
 async function qdrant(path, options = {}) {
   const response = await fetch(`${QDRANT_URL}${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    headers: qdrantHeaders(options.headers)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.status?.error || `Qdrant request failed (${response.status})`);
@@ -12,7 +21,9 @@ async function qdrant(path, options = {}) {
 }
 
 export async function ensureCollection() {
-  const response = await fetch(`${QDRANT_URL}/collections/${COLLECTION}`);
+  const response = await fetch(`${QDRANT_URL}/collections/${COLLECTION}`, {
+    headers: qdrantHeaders()
+  });
   if (response.status === 200) return;
   if (response.status !== 404) throw new Error(`Cannot inspect Qdrant collection (${response.status})`);
   await qdrant(`/collections/${COLLECTION}`, {

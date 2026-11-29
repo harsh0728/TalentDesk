@@ -34,6 +34,8 @@ services:
         value: "0.42"
       - key: QDRANT_URL
         sync: false                  # Set to your Qdrant Cloud URL
+      - key: QDRANT_API_KEY
+        sync: false                  # Required for Qdrant Cloud authentication
       - key: QDRANT_COLLECTION
         value: talentdesk_documents
       - key: REDIS_URL
@@ -43,36 +45,12 @@ services:
           property: connectionString
       - key: UPLOAD_DIR
         value: /tmp/uploads
+      - key: ENABLE_IN_PROCESS_WORKER
+        value: "true"                # Runs BullMQ worker inside API so free tier works and shares /tmp/uploads
 
-  # ── Background Worker (document ingestion) ──
-  - type: worker
-    name: talentdesk-worker
-    runtime: node
-    region: oregon
-    plan: free
-    rootDir: server
-    buildCommand: npm install
-    startCommand: node src/workers/document.worker.js
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: MONGODB_URI
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
-      - key: QDRANT_URL
-        sync: false
-      - key: QDRANT_COLLECTION
-        value: talentdesk_documents
-      - key: REDIS_URL
-        fromService:
-          name: talentdesk-redis
-          type: redis
-          property: connectionString
-      - key: UPLOAD_DIR
-        value: /tmp/uploads
+  # Note: Render free tier does not support separate background workers, and separate
+  # services do not share /tmp/uploads, so ENABLE_IN_PROCESS_WORKER=true handles ingestion
+  # inside talentdesk-api using talentdesk-redis.
 
   # ── Frontend (Static Site) ──
   - type: web
