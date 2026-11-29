@@ -1,4 +1,5 @@
 # TalentDesk — Recruitment Tracker + AI Assistant
+<img width="1915" height="1015" alt="image" src="https://github.com/user-attachments/assets/0534cf77-135c-4be1-8b26-414dcc7b3dc3" />
 
 A small full-stack recruitment application with a document-grounded RAG assistant and read-only AI tools for live recruitment data.
 
