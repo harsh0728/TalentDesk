@@ -10,8 +10,13 @@ import documentRoutes from "./routes/documents.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
 const app = express();
+app.set("trust proxy", 1);
 app.use(helmet());
-app.use(cors({ origin: (process.env.CLIENT_ORIGIN || "http://localhost:5173").split(",").map(s => s.trim()) }));
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map(s => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 204 }));
 app.use(express.json({ limit: "1mb" }));
 app.use(morgan("dev"));
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 100 }), authRoutes);
