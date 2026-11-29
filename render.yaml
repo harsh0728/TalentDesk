@@ -78,8 +78,6 @@ services:
   - type: web
     name: talentdesk-client
     runtime: static
-    region: oregon
-    plan: free
     rootDir: client
     buildCommand: npm install && npm run build
     staticPublishPath: dist
