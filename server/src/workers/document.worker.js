@@ -4,17 +4,28 @@ import { Worker } from "bullmq";
 import { connectDB } from "../config/db.js";
 import { ingestDocument } from "../services/documentIngestion.js";
 
+function redisConnection() {
+  if (process.env.REDIS_URL) {
+    return {
+      url: process.env.REDIS_URL,
+      maxRetriesPerRequest: null,
+      tls: process.env.REDIS_URL.startsWith("rediss://") ? { rejectUnauthorized: false } : undefined
+    };
+  }
+  return {
+    host: process.env.REDIS_HOST || "localhost",
+    port: Number(process.env.REDIS_PORT || 6379),
+    maxRetriesPerRequest: null
+  };
+}
+
 await connectDB();
 const worker = new Worker("talentdesk-document-ingestion", async job => {
   console.log(`Processing document ${job.data.documentId}`);
   await ingestDocument(job.data.documentId);
   console.log(`Finished document ${job.data.documentId}`);
 }, {
-  connection: {
-    host: process.env.REDIS_HOST || "localhost",
-    port: Number(process.env.REDIS_PORT || 6379),
-    maxRetriesPerRequest: null
-  },
+  connection: redisConnection(),
   concurrency: 2
 });
 

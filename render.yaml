@@ -1,0 +1,104 @@
+# render.yaml — Render Infrastructure-as-Code Blueprint
+# Deploy with: https://render.com/deploy  →  paste your GitHub repo URL
+# Or connect the repo in the Render dashboard and it auto-detects this file.
+
+services:
+  # ── Backend API (Web Service) ──
+  - type: web
+    name: talentdesk-api
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: server
+    buildCommand: npm install && npm run migrate && npm run seed
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: MONGODB_URI
+        sync: false                  # Set manually in Render dashboard
+      - key: JWT_SECRET
+        generateValue: true          # Render auto-generates a random secret
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: CLIENT_ORIGIN
+        sync: false                  # Set to your frontend URL after deploy
+      - key: GEMINI_API_KEY
+        sync: false                  # Set manually in Render dashboard
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: RAG_SCORE_THRESHOLD
+        value: "0.42"
+      - key: QDRANT_URL
+        sync: false                  # Set to your Qdrant Cloud URL
+      - key: QDRANT_COLLECTION
+        value: talentdesk_documents
+      - key: REDIS_URL
+        fromService:
+          name: talentdesk-redis
+          type: redis
+          property: connectionString
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+
+  # ── Background Worker (document ingestion) ──
+  - type: worker
+    name: talentdesk-worker
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node src/workers/document.worker.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_COLLECTION
+        value: talentdesk_documents
+      - key: REDIS_URL
+        fromService:
+          name: talentdesk-redis
+          type: redis
+          property: connectionString
+      - key: UPLOAD_DIR
+        value: /tmp/uploads
+
+  # ── Frontend (Static Site) ──
+  - type: web
+    name: talentdesk-client
+    runtime: static
+    region: oregon
+    plan: free
+    rootDir: client
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false                  # Set to https://talentdesk-api.onrender.com/api
+
+  # ── Redis (Managed) ──
+  - type: redis
+    name: talentdesk-redis
+    region: oregon
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []                  # Allow all (internal Render network)
